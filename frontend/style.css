@@ -1,0 +1,31 @@
+body {
+  margin: 0;
+  background: #f5f6fa;
+  color: #202940;
+  font: 17px/1.45 system-ui, sans-serif;
+  --blue: #345ee8;
+}
+main { max-width: 640px; margin: 5vh auto; padding: 0 18px; }
+header, section, label { display: flex; align-items: center; }
+header { justify-content: space-between; }
+h1 { margin: 0; font-size: clamp(30px, 6vw, 44px); letter-spacing: -.045em; }
+svg { width: 26%; stroke: var(--blue); fill: none; stroke-width: 2; stroke-linejoin: round; }
+section { margin: 12px 0 24px; gap: 18px; color: #556380; font-size: 14px; }
+progress { flex: 1; min-width: 0; height: 6px; border: 0; background: #dde3ef; border-radius: 6px; overflow: hidden; }
+progress::-webkit-progress-bar { background: #dde3ef; }
+progress::-webkit-progress-value { background: var(--blue); }
+progress::-moz-progress-bar { background: var(--blue); }
+ul {
+  list-style: none;
+  padding: 0 4%;
+  background: white;
+  border: 1px solid #e1e5ef;
+  border-radius: 18px;
+  box-shadow: 0 8px 26px #26386909;
+}
+li + li { border-top: 1px solid #e8ebf3; }
+label { gap: 15px; padding: 16px 0; cursor: pointer; }
+input { margin: 0; width: 21px; height: 21px; flex: none; accent-color: var(--blue); cursor: pointer; }
+input:checked + span { text-decoration: line-through; color: #77819a; }
+label:hover, button { color: var(--blue); }
+button { font: inherit; cursor: pointer; }
