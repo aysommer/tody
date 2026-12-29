@@ -4,14 +4,14 @@ RUN --mount=type=bind,source=frontend,target=/src \
     cp -R /src /ui && cd /ui && \
     NODE_EXTRA_CA_CERTS=/etc/ssl/certs/ca-certificates.crt npm ci --no-audit --ignore-scripts && npm run build
 
-FROM alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf AS backend
+FROM alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e AS backend
 RUN --mount=type=bind,source=api,target=/src \
     --mount=type=secret,id=ca,target=/etc/ssl/certs/ca-certificates.crt \
     apk add --no-cache cargo=1.96.1-r0 gcc=15.2.0-r5 musl-dev=1.2.6-r3 && \
     cargo build --locked --release --manifest-path /src/Cargo.toml --target-dir /build && \
     cp /build/release/tody /tody
 
-FROM alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf
+FROM alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e
 WORKDIR /app
 RUN --mount=type=secret,id=ca,target=/etc/ssl/certs/ca-certificates.crt \
     apk add --no-cache --upgrade libgcc=15.2.0-r5 \
