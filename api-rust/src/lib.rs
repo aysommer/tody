@@ -19,6 +19,19 @@ use tower_http::services::ServeDir;
 pub fn router(pool: SqlitePool, ui: PathBuf) -> Router {
     Router::new()
         .route("/api/tasks", get(list_tasks).post(create_task))
+        .route(
+            "/openapi.json",
+            get(async || {
+                (
+                    [("content-type", "application/json")],
+                    include_str!("../openapi.json"),
+                )
+            }),
+        )
+        .route(
+            "/docs",
+            get(async || axum::response::Html(include_str!("../docs.html"))),
+        )
         .fallback_service(ServeDir::new(ui))
         .with_state(pool)
 }
@@ -89,5 +102,26 @@ impl IntoResponse for ApiError {
                     .into_response()
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn trims_before_counting_unicode_characters() {
+        let title = "🍎".repeat(200);
+        let input = NewTask {
+            title: format!("  {title}  "),
+        };
+        assert_eq!(input.validated_title().unwrap(), title);
+        assert!(
+            NewTask {
+                title: "🍎".repeat(201)
+            }
+            .validated_title()
+            .is_err()
+        );
     }
 }
