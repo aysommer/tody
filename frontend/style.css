@@ -25,7 +25,14 @@ ul {
 }
 li + li { border-top: 1px solid #e8ebf3; }
 label { gap: 15px; padding: 16px 0; cursor: pointer; }
-input { margin: 0; width: 21px; height: 21px; flex: none; accent-color: var(--blue); cursor: pointer; }
+label input { margin: 0; width: 21px; height: 21px; flex: none; accent-color: var(--blue); cursor: pointer; }
 input:checked + span { text-decoration: line-through; color: #77819a; }
 label:hover, button { color: var(--blue); }
 button { font: inherit; cursor: pointer; }
+form { display: flex; gap: 10px; }
+form input, form button { font: inherit; border-radius: 10px; padding: 12px; }
+form input { flex: 1; min-width: 0; border: 1px solid #c6cee1; }
+form button { color: white; background: var(--blue); border: none; font-weight: 600; }
+form button:disabled { opacity: .65; cursor: wait; }
+[role="status"]:not(:empty) { margin-top: 8px; color: #435274; font-size: 15px; }
+label span { overflow-wrap: anywhere; }
