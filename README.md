@@ -16,11 +16,11 @@ docker compose up --build -d
 
 Open [localhost:3000](http://localhost:3000). If the page doesn't load, check `docker compose logs app`.
 
-Docker compiles the SolidJS frontend with TypeScript and Vite. FastAPI serves the built files and API from one container. SQLite stores tasks in `/app/data/tasks.sqlite3` on the named volume `tasks`. Running `docker compose down` keeps the volume. Adding `-v` deletes the volume and its tasks.
+Docker builds the SolidJS frontend with TypeScript and Vite and compiles the Rust server in a separate stage. The final image runs Axum as a non-root user and serves both the UI and the API on port 3000. SQLite stores tasks in `/app/data/tasks.sqlite3` on the named volume `tasks`. Running `docker compose down` keeps the volume. Adding `-v` deletes the volume and its tasks.
 
 ## API
 
-[Swagger UI](http://localhost:3000/docs) and the [OpenAPI schema](http://localhost:3000/openapi.json) describe both endpoints.
+[Swagger UI](http://localhost:3000/docs) and the [OpenAPI schema](http://localhost:3000/openapi.json) describe both endpoints. Swagger UI loads its JavaScript and stylesheet from jsDelivr. The schema itself is served locally.
 
 `GET /api/tasks` returns HTTP 200 and a JSON array of tasks, oldest first. Each task has a permanent integer `id` and a string `title`.
 
@@ -44,31 +44,38 @@ The first addition to a fresh database returns HTTP 201 and the following JSON.
 
 ## Local development
 
-Use Python 3.12 and Node.js 24. Run these commands in a POSIX shell from the project root. Stop the Docker app first if it occupies port 3000.
+Install Node.js 22.12 or later, rustup and a C compiler for the bundled SQLite library. The toolchain file in `api/` selects Rust 1.94 with Clippy and rustfmt. Run these commands from the repository root in a POSIX shell.
 
 ```sh
-python3 -m venv .venv
-. .venv/bin/activate
-python -m pip install -r api/requirements.txt -r requirements-test.txt
 npm ci --prefix frontend
 npm run build --prefix frontend
-python -m uvicorn api.main:app --reload --port 3000
+(cd api && cargo build --locked)
+./api/target/debug/tody
 ```
 
-[FastAPI](api/main.py) mounts `frontend/dist` at startup. Build it before starting Uvicorn and rebuild after editing [the UI](frontend/main.tsx) or [the API client](frontend/api.ts). The build runs the TypeScript compiler in strict mode before Vite bundles the app.
+The server looks for the compiled UI at startup. After changing a component, rerun `npm run build --prefix frontend` and refresh the page. After changing Rust code, rebuild and restart the server.
 
-Local runs use `data/tasks.sqlite3`. Set `TODY_DB` to choose another file. The server inserts the starter tasks only when the table is empty.
+| Environment variable | Local default | Purpose |
+| --- | --- | --- |
+| `TODY_ADDR` | `127.0.0.1:3000` | Listen address. Use another port if Docker already occupies port 3000. |
+| `TODY_DB` | `data/tasks.sqlite3` | SQLite file. The server creates missing directories and seeds an empty table once. |
+| `TODY_UI` | `frontend/dist` | Directory containing the compiled UI and its index.html. |
+
+Relative paths start at the server's working directory. To reuse an existing Compose database, run Compose from the same project directory and keep the original volume. Back up the database before changing deployments.
 
 ## Checks and tests
 
-After the local build, run these commands with the virtual environment active. The tests start their own server on a free port and use a temporary database for each test.
+After the local build, run the following commands from the repository root.
 
 ```sh
-npm run typecheck --prefix frontend
+(cd api && cargo fmt --check && cargo clippy --locked --all-targets -- -D warnings && cargo test --locked)
 npm run lint --prefix frontend
-python -m pylint api tests/*.py
-python -m playwright install chromium
-python -m unittest discover -s tests -v
+npm run typecheck --prefix frontend
+(cd frontend && npx playwright install chromium && npm test)
 ```
 
-If Chromium is already installed, set `CHROMIUM_PATH` to its absolute path and skip the browser download. To run just the API tests, use `python -m unittest tests.test_api -v`.
+If Chromium is already installed, you can run `CHROMIUM_PATH=/usr/bin/chromium npm test --prefix frontend` with the path to your executable.
+
+Rust tests cover validation, HTTP responses and persistence after reopening SQLite. Playwright starts the debug binary on port 3199 and stores its database in the test output directory. It checks task order, progress, reloads and retries after failed requests.
+
+The server embeds [the OpenAPI schema](api/openapi.json) at compile time. Update it alongside changes to the [handlers](api/src/lib.rs) and [TypeScript client](frontend/api.ts).

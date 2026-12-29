@@ -10,7 +10,7 @@ export default defineConfig({
     launchOptions: { executablePath: process.env.CHROMIUM_PATH },
   },
   webServer: {
-    command: "cd .. && api-rust/target/debug/tody",
+    command: "cd .. && api/target/debug/tody",
     env: {
       TODY_ADDR: "127.0.0.1:3199",
       TODY_DB: "frontend/test-results/browser.sqlite3",
