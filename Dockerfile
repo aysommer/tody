@@ -13,7 +13,11 @@ RUN --mount=type=bind,source=api,target=/src \
 
 FROM alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf
 WORKDIR /app
-RUN --mount=type=secret,id=ca,target=/etc/ssl/certs/ca-certificates.crt apk add --no-cache libgcc=15.2.0-r5 && mkdir data && chown 10001 data
+RUN --mount=type=secret,id=ca,target=/etc/ssl/certs/ca-certificates.crt \
+    apk add --no-cache --upgrade libgcc=15.2.0-r5 \
+      busybox=1.37.0-r35 busybox-binsh=1.37.0-r35 ssl_client=1.37.0-r35 \
+      libssl3=3.5.10-r0 libcrypto3=3.5.10-r0 && \
+    mkdir data && chown 10001 data
 COPY --from=ui /ui/dist ./frontend/dist
 COPY --from=backend /tody /usr/local/bin/tody
 ENV TODY_ADDR=0.0.0.0:3000

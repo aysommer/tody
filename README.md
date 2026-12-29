@@ -40,7 +40,7 @@ To revoke access, remove that account's line from `access.conf` and recreate the
 
 Compose binds to localhost. Use an HTTPS reverse proxy for remote access and keep the internal port private. Never pass keys in URLs. Writes log the account, HTTP method and response status. No task text or key is included in these log entries.
 
-The container has a read-only root filesystem, a writable SQLite volume, a 16 MiB temporary filesystem, no Linux capabilities and no privilege escalation. Defaults allow one CPU, 256 MiB of RAM and 64 processes. Adjust these limits after measuring your workload.
+The container has a read-only root filesystem, a writable SQLite volume, a 16 MiB temporary filesystem, no Linux capabilities and no privilege escalation. Defaults allow one CPU, 256 MiB of RAM and 64 processes. Enforcement requires a Docker host with cgroup support. A driver of `none` in `docker info` means these resource limits cannot be enforced. CI checks the effective limits on a cgroup v2 runner. Adjust the limits after measuring your workload.
 
 The Dockerfile pins base images by digest and specifies exact versions for directly installed Alpine packages. Review dependency updates weekly. If Alpine retires a package revision, update its pin and rebuild. The container security workflow scans the runtime image with Trivy for high and critical findings that have fixes.
 
