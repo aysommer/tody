@@ -3,3 +3,4 @@ frontend/dist/
 __pycache__/
 .venv/
 .git
+**/__pycache__/

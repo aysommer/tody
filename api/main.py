@@ -1,8 +1,17 @@
+"""Serve the read-only task list and the compiled SolidJS application."""
+
+from pathlib import Path
+
 from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-app = FastAPI(title="Task list API")
+UI_DIR = Path(__file__).resolve().parents[1] / "frontend" / "dist"
+
+app = FastAPI(
+    title="Tody API",
+    description="Read the ten tasks shown in the checklist. Each tab tracks its own progress.",
+)
 
 
 class Task(BaseModel):
@@ -28,9 +37,13 @@ TITLES = [
 
 @app.get("/api/tasks", summary="List all tasks")
 def get_tasks() -> list[Task]:
-    """Return all ten tasks in order. The browser tracks completion locally."""
+    """Return all ten tasks in display order.
+
+    Each ID is the one-based position of a title in the list. Reordering
+    the titles changes their IDs.
+    """
     return [Task(id=i, title=title) for i, title in enumerate(TITLES, start=1)]
 
 
 # Register the catch-all static route after the API routes.
-app.mount("/", StaticFiles(directory="frontend/dist", html=True), name="frontend")
+app.mount("/", StaticFiles(directory=UI_DIR, html=True), name="frontend")

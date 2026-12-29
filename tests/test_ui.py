@@ -9,6 +9,8 @@ URL = "http://localhost:3000"
 
 
 class ChecklistTests(unittest.TestCase):
+    """Check rendering, browser-local state and request recovery."""
+
     def setUp(self):
         """Give each test a clean browser and close it even on failure."""
         playwright = sync_playwright().start()
@@ -30,13 +32,13 @@ class ChecklistTests(unittest.TestCase):
     def test_progress(self):
         """Checking and unchecking tasks updates both progress indicators."""
         self.page.goto(URL)
-        bar = self.page.get_by_role("progressbar")
-        expect(bar).to_have_attribute("max", "10")
+        progress = self.page.get_by_role("progressbar")
+        expect(progress).to_have_attribute("max", "10")
         self.boxes.first.check()
         self.boxes.last.check()
-        expect(bar).to_have_attribute("value", "2")
+        expect(progress).to_have_attribute("value", "2")
         self.boxes.first.uncheck()
-        expect(bar).to_have_attribute("value", "1")
+        expect(progress).to_have_attribute("value", "1")
         expect(self.page.get_by_text("1 of 10 completed")).to_be_visible()
 
     def test_reload(self):
