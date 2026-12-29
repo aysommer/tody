@@ -2,9 +2,26 @@ services:
   app:
     build: .
     ports:
-      - "3000:3000"
+      - "127.0.0.1:3000:3000"
+    environment:
+      TODY_DOCS: ${TODY_DOCS:-false}
     volumes:
       - tasks:/app/data
+      - type: bind
+        source: ./access.conf
+        target: /app/access.conf
+        read_only: true
+        bind:
+          create_host_path: false
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=16m
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 256m
+    cpus: 1.0
+    pids_limit: 64
 
 volumes:
   tasks:

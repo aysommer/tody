@@ -88,3 +88,10 @@ time.overdue { color: #b33231; font-weight: 600; }
   .primary { padding: 8px; }
 }
 @media (max-width: 380px) { .options input { min-width: 124px; } .options select { min-width: 102px; } }
+[hidden] { display: none; }
+.login { max-width: 430px; margin-top: 14vh; }
+.login form { margin-top: 20px; }
+.login .title-input { margin: 12px 0; border-bottom: 1px solid #dfe4f0; }
+.login .primary { width: 100%; }
+.login [role="alert"] { color: #aa3224; }
+.account { display: flex; justify-content: flex-end; color: #556380; font-size: 14px; }

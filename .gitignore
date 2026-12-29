@@ -3,3 +3,7 @@ frontend/dist/
 data/
 target/
 frontend/test-results/
+
+access.conf
+.env*
+*.key

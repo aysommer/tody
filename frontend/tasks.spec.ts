@@ -1,8 +1,13 @@
+import { editor, viewer } from "./test-access";
 import { expect, test } from "@playwright/test";
 import type { Task } from "./api";
 
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(key => sessionStorage.setItem("tody-key", key), editor);
+});
+
 test("show tasks in API order", async ({ page }) => {
-  const tasks: Task[] = await (await page.request.get("/api/tasks")).json();
+  const tasks: Task[] = await (await page.request.get("/api/tasks", { headers: { Authorization: "Bearer " + editor } })).json();
   await page.goto("/");
   await expect(page.locator(".title")).toHaveText(tasks.map(task => task.title));
 });
@@ -115,4 +120,29 @@ test("failed updates roll back the checkbox and preserve the order", async ({ pa
   await rows.first().locator(".grip").press("ArrowDown");
   await expect(page.getByRole("status")).toContainText("Reload");
   await expect(rows.first().locator(".title")).toHaveText(original);
+});
+
+test("sign out, reject a bad key and sign in as a viewer", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByRole("checkbox").first()).toBeVisible();
+  await page.getByText("Sign out").click();
+  await page.getByLabel("Access key").fill("0".repeat(64));
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page.getByRole("alert")).toContainText("Invalid");
+  await page.getByLabel("Access key").fill(viewer);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page.getByText("Read-only access")).toBeVisible();
+  await expect(page.getByRole("checkbox").first()).toBeDisabled();
+  await expect(page.getByTitle("Delete").first()).not.toBeVisible();
+  await expect(page.getByLabel("New task")).toHaveCount(0);
+});
+
+test("serve Swagger without external resources", async ({ page }) => {
+  const external: string[] = [];
+  page.on("request", r => {
+    if (!r.url().startsWith("http://127.0.0.1:3199/") && !r.url().startsWith("data:")) external.push(r.url());
+  });
+  await page.goto("/docs");
+  await expect(page.getByText("Tody API", {exact:false}).first()).toBeVisible();
+  expect(external).toEqual([]);
 });

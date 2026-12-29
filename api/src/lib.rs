@@ -1,6 +1,12 @@
 //! HTTP contract for the checklist.
 
 pub mod db;
+pub mod security;
+
+use axum::{
+    extract::{DefaultBodyLimit, Query},
+    middleware,
+};
 
 use axum::{
     Json, Router,
@@ -16,30 +22,51 @@ use std::path::PathBuf;
 use tower_http::services::ServeDir;
 
 /// Mount the task routes ahead of the compiled frontend.
-pub fn router(pool: SqlitePool, ui: PathBuf) -> Router {
-    Router::new()
+pub fn router(pool: SqlitePool, ui: PathBuf, access: security::Access, docs: bool) -> Router {
+    let mut app = Router::new()
         .route("/api/tasks", get(list_tasks).post(create_task))
         .route("/api/tasks/{id}", patch(update_task).delete(delete_task))
         .route("/api/tasks/order", put(reorder_tasks))
-        .route(
-            "/openapi.json",
-            get(async || {
-                (
-                    [("content-type", "application/json")],
-                    include_str!("../openapi.json"),
-                )
-            }),
-        )
-        .route(
-            "/docs",
-            get(async || axum::response::Html(include_str!("../docs.html"))),
-        )
-        .fallback_service(ServeDir::new(ui))
+        .layer(DefaultBodyLimit::max(64 * 1024))
+        .route_layer(middleware::from_fn_with_state(access, security::authorize));
+    if docs {
+        app = app
+            .route(
+                "/openapi.json",
+                get(async || {
+                    (
+                        [("content-type", "application/json")],
+                        include_str!("../openapi.json"),
+                    )
+                }),
+            )
+            .route(
+                "/docs",
+                get(async || axum::response::Html(include_str!("../docs.html"))),
+            );
+    }
+    app.fallback_service(ServeDir::new(ui))
+        .layer(middleware::from_fn(security::headers))
         .with_state(pool)
 }
 
-async fn list_tasks(State(pool): State<SqlitePool>) -> Result<Json<Vec<db::Task>>, ApiError> {
-    Ok(Json(db::list(&pool).await?))
+#[derive(Deserialize)]
+struct Page {
+    limit: Option<u32>,
+    offset: Option<u32>,
+}
+
+async fn list_tasks(
+    State(pool): State<SqlitePool>,
+    Query(page): Query<Page>,
+) -> Result<Json<Vec<db::Task>>, ApiError> {
+    let limit = page.limit.unwrap_or(db::MAX_TASKS);
+    if !(1..=db::MAX_TASKS).contains(&limit) {
+        return Err(ApiError::Invalid("limit", "Expected 1 to 500"));
+    }
+    Ok(Json(
+        db::page(&pool, limit, page.offset.unwrap_or(0)).await?,
+    ))
 }
 
 /// Distinguish an omitted field from a JSON null. Only the due date is nullable.
@@ -131,41 +158,65 @@ async fn create_task(
     ))
 }
 
+#[derive(Deserialize)]
+struct Revision {
+    version: Option<i64>,
+}
+
+impl Revision {
+    fn required(self) -> Result<i64, ApiError> {
+        self.version
+            .filter(|v| *v > 0)
+            .ok_or(ApiError::MissingVersion)
+    }
+}
+
 async fn update_task(
     State(pool): State<SqlitePool>,
     Path(id): Path<i64>,
+    Query(revision): Query<Revision>,
     body: Result<Json<Changes>, JsonRejection>,
 ) -> Result<Json<db::Task>, ApiError> {
     let mut input = parse(body)?;
     input.validate(false)?;
-    Ok(Json(db::save(&pool, Some(id), input).await?))
+    Ok(Json(
+        db::save(&pool, Some((id, revision.required()?)), input).await?,
+    ))
 }
 
 async fn delete_task(
     State(pool): State<SqlitePool>,
     Path(id): Path<i64>,
+    Query(revision): Query<Revision>,
 ) -> Result<StatusCode, ApiError> {
-    db::delete(&pool, id).await?;
+    db::delete(&pool, id, revision.required()?).await?;
     Ok(StatusCode::NO_CONTENT)
 }
 
 #[derive(Deserialize)]
 struct Order {
     ids: Vec<i64>,
+    previous: Vec<i64>,
 }
 
 async fn reorder_tasks(
     State(pool): State<SqlitePool>,
     body: Result<Json<Order>, JsonRejection>,
 ) -> Result<StatusCode, ApiError> {
-    if !db::reorder(&pool, &parse(body)?.ids).await? {
+    let order = parse(body)?;
+    if order.ids.len() > db::MAX_TASKS as usize || order.previous.len() > db::MAX_TASKS as usize {
+        return Err(ApiError::Quota);
+    }
+    if !db::reorder(&pool, &order.ids, &order.previous).await? {
         return Err(ApiError::Conflict);
     }
     Ok(StatusCode::NO_CONTENT)
 }
 
 #[derive(Debug)]
-enum ApiError {
+pub(crate) enum ApiError {
+    MissingVersion,
+    Quota,
     Invalid(&'static str, &'static str),
     Conflict,
     Database(sqlx::Error),
@@ -184,9 +235,17 @@ impl IntoResponse for ApiError {
                 StatusCode::UNPROCESSABLE_ENTITY,
                 json!([{"loc":["body",field],"msg":message,"type":"value_error"}]),
             ),
+            Self::Quota => (
+                StatusCode::UNPROCESSABLE_ENTITY,
+                json!("The list is limited to 500 tasks."),
+            ),
+            Self::MissingVersion => (
+                StatusCode::PRECONDITION_REQUIRED,
+                json!("Supply the current task version."),
+            ),
             Self::Conflict => (
                 StatusCode::CONFLICT,
-                json!("Task list changed. Reload before reordering."),
+                json!("Task list changed. Reload before saving."),
             ),
             Self::Database(sqlx::Error::RowNotFound) => {
                 (StatusCode::NOT_FOUND, json!("Task not found"))

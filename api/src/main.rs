@@ -11,9 +11,13 @@ async fn main() -> Result<(), Box<dyn Error>> {
     if !ui.join("index.html").is_file() {
         return Err(format!("Missing frontend build in {}", ui.display()).into());
     }
+    let config =
+        std::fs::read_to_string(env::var("TODY_ACCESS").unwrap_or_else(|_| "access.conf".into()))?;
+    let access = tody::security::Access::parse(&config)?;
+    let docs = env::var("TODY_DOCS").as_deref() == Ok("true");
     let pool = tody::db::open(db.as_ref()).await?;
     let listener = TcpListener::bind(addr).await?;
     println!("Listening on {}", listener.local_addr()?);
-    axum::serve(listener, tody::router(pool, ui)).await?;
+    axum::serve(listener, tody::router(pool, ui, access, docs)).await?;
     Ok(())
 }

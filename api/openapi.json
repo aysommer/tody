@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Tody API",
-    "version": "0.2.0"
+    "version": "0.3.0"
   },
   "paths": {
     "/api/tasks": {
@@ -24,8 +24,37 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "Access key required"
+          },
+          "403": {
+            "description": "Editor access required"
+          },
+          "429": {
+            "description": "Request limit exceeded"
           }
-        }
+        },
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 500,
+              "default": 500
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        ]
       },
       "post": {
         "summary": "Create Task",
@@ -53,14 +82,16 @@
             }
           },
           "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
+            "description": "Invalid fields or list quota exceeded"
+          },
+          "401": {
+            "description": "Access key required"
+          },
+          "403": {
+            "description": "Editor access required"
+          },
+          "429": {
+            "description": "Request limit exceeded"
           }
         }
       }
@@ -103,16 +134,35 @@
             "description": "Task not found"
           },
           "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
+            "description": "Invalid fields or list quota exceeded"
+          },
+          "401": {
+            "description": "Access key required"
+          },
+          "403": {
+            "description": "Editor access required"
+          },
+          "429": {
+            "description": "Request limit exceeded"
+          },
+          "409": {
+            "description": "Task changed"
+          },
+          "428": {
+            "description": "Version required"
+          }
+        },
+        "parameters": [
+          {
+            "name": "version",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
             }
           }
-        }
+        ]
       },
       "delete": {
         "summary": "Delete a task",
@@ -122,13 +172,39 @@
           },
           "404": {
             "description": "Task not found"
+          },
+          "401": {
+            "description": "Access key required"
+          },
+          "403": {
+            "description": "Editor access required"
+          },
+          "429": {
+            "description": "Request limit exceeded"
+          },
+          "409": {
+            "description": "Task changed"
+          },
+          "428": {
+            "description": "Version required"
           }
-        }
+        },
+        "parameters": [
+          {
+            "name": "version",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ]
       }
     },
     "/api/tasks/order": {
       "put": {
-        "summary": "Save every task ID once in the desired order",
+        "summary": "Send the previous order and the desired permutation of the same IDs",
         "requestBody": {
           "required": true,
           "content": {
@@ -147,14 +223,16 @@
             "description": "IDs do not match the current list"
           },
           "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
+            "description": "Invalid fields or list quota exceeded"
+          },
+          "401": {
+            "description": "Access key required"
+          },
+          "403": {
+            "description": "Editor access required"
+          },
+          "429": {
+            "description": "Request limit exceeded"
           }
         }
       }
@@ -246,6 +324,10 @@
               "null"
             ],
             "format": "date"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
           }
         },
         "type": "object",
@@ -254,7 +336,8 @@
           "id",
           "completed",
           "priority",
-          "due_date"
+          "due_date",
+          "version"
         ],
         "title": "Task",
         "description": "A saved task with a permanent ID."
@@ -336,7 +419,8 @@
       "Order": {
         "type": "object",
         "required": [
-          "ids"
+          "ids",
+          "previous"
         ],
         "properties": {
           "ids": {
@@ -344,10 +428,31 @@
             "uniqueItems": true,
             "items": {
               "type": "integer"
-            }
+            },
+            "maxItems": 500
+          },
+          "previous": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": {
+              "type": "integer"
+            },
+            "maxItems": 500
           }
         }
       }
+    },
+    "securitySchemes": {
+      "accessKey": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "Use a personal Tody access key. Only editors can write."
+      }
     }
-  }
+  },
+  "security": [
+    {
+      "accessKey": []
+    }
+  ]
 }
